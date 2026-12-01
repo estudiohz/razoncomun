@@ -33,6 +33,7 @@ export const adminNav: AdminNavItem[] = [
   // Acceso directo a la bandeja del bot de Telegram (D-A17); es una pestaña de Presupuestos.
   { href: '/admin/presupuesto/auditorias', label: 'Auditorías', disponible: true, auditoria: true },
   { href: '/admin/newsletter', label: 'Newsletter', disponible: true },
+  { href: '/admin/avisos', label: 'Avisos push', disponible: true, soloAdmin: true },
   { href: '/admin/paginas', label: 'Páginas', disponible: true },
   { href: '/admin/tesoreria', label: 'Tesorería', disponible: true, dueño: 'rc-07-afiliacion' },
   { href: '/admin/tienda', label: 'Tienda', disponible: true },
