@@ -18,7 +18,7 @@ export interface ResultadoAviso {
  * - todos: cualquier perfil con cuenta
  * - socios: nivel member o verified
  * - registrados: SOLO nivel registered (con cuenta pero sin ser socio)
- * - usuario: una cuenta concreta por correo (para pruebas)
+ * - usuario: una cuenta concreta con push activado (para pruebas)
  * Respeta igual que el resto el opt-in `push_enabled` de cada persona.
  */
 export async function enviarAvisoPush(formData: FormData): Promise<ResultadoAviso> {
@@ -29,7 +29,7 @@ export async function enviarAvisoPush(formData: FormData): Promise<ResultadoAvis
     const body = String(formData.get('body') ?? '').trim();
     let url = String(formData.get('url') ?? '').trim() || '/';
     const destino = String(formData.get('destino') ?? '') as DestinoAviso;
-    const email = String(formData.get('email') ?? '').trim().toLowerCase();
+    const userId = String(formData.get('user_id') ?? '').trim();
 
     if (!title) return { ok: false, mensaje: 'Falta el título del aviso.' };
     if (title.length > 80) return { ok: false, mensaje: 'El título no puede pasar de 80 caracteres.' };
@@ -54,8 +54,8 @@ export async function enviarAvisoPush(formData: FormData): Promise<ResultadoAvis
     if (destino === 'socios') query = query.in('level', ['member', 'verified']);
     else if (destino === 'registrados') query = query.eq('level', 'registered');
     else if (destino === 'usuario') {
-      if (!email) return { ok: false, mensaje: 'Escribe el correo del usuario.' };
-      query = query.ilike('email', email);
+      if (!userId) return { ok: false, mensaje: 'Elige el usuario.' };
+      query = query.eq('id', userId);
     } else if (destino !== 'todos') {
       return { ok: false, mensaje: 'Elige a quién va el aviso.' };
     }
@@ -66,7 +66,7 @@ export async function enviarAvisoPush(formData: FormData): Promise<ResultadoAvis
     if (ids.length === 0) {
       return {
         ok: false,
-        mensaje: destino === 'usuario' ? `No hay ninguna cuenta con el correo ${email}.` : 'No hay nadie en ese grupo.',
+        mensaje: destino === 'usuario' ? 'Ese usuario ya no existe.' : 'No hay nadie en ese grupo.',
       };
     }
 

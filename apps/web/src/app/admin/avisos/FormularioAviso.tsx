@@ -12,7 +12,7 @@ const DESTINOS: { valor: DestinoAviso; etiqueta: string; ayuda: string }[] = [
 
 const campo = 'w-full rounded-boton border border-linea px-4 py-2.5 text-[14px]';
 
-export function FormularioAviso({ emailPropio }: { emailPropio: string | null }) {
+export function FormularioAviso({ usuarios, propio }: { usuarios: { id: string; etiqueta: string }[]; propio: string }) {
   const [destino, setDestino] = useState<DestinoAviso>('usuario');
   const [resultado, setResultado] = useState<ResultadoAviso | null>(null);
   const [pendiente, start] = useTransition();
@@ -57,16 +57,23 @@ export function FormularioAviso({ emailPropio }: { emailPropio: string | null })
             </span>
           </label>
         ))}
-        {destino === 'usuario' && (
-          <input
-            name="email"
-            type="email"
-            required
-            defaultValue={emailPropio ?? ''}
-            className={campo}
-            placeholder="correo@ejemplo.com"
-          />
-        )}
+        {destino === 'usuario' &&
+          (usuarios.length === 0 ? (
+            <p className="text-[12.5px] text-magenta">Nadie tiene todavía el push activado.</p>
+          ) : (
+            <select
+              name="user_id"
+              required
+              defaultValue={usuarios.some((u) => u.id === propio) ? propio : usuarios[0].id}
+              className={campo}
+            >
+              {usuarios.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.etiqueta}
+                </option>
+              ))}
+            </select>
+          ))}
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">
