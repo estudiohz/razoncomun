@@ -66,8 +66,10 @@ export function Hero() {
               <Boton href="/manifiesto" variante="heroSuave">
                 Cómo funciona
               </Boton>
-              <Boton href="/comparador-29n" variante="heroSuave">
-                Comparador 29N
+              {/* Encuesta del mes en lugar del comparador 29N, que pasa al
+                  footer (Sergio, 01/12/2026). */}
+              <Boton href="/mes" variante="heroSuave">
+                Encuesta del mes
               </Boton>
             </div>
           </div>

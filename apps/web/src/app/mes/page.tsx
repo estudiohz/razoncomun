@@ -78,9 +78,18 @@ export default async function MesPage({
   // El RPC (0043) es la autoridad: en on_close+abierta solo devuelve datos a
   // quien completó. Aquí solo se decide si merece la pena llamarlo.
   const resultados =
-    encuesta && (!encuesta.abierta || encuesta.results_visibility === 'live' || completada)
+    // El invitado nunca recibe recuentos: va por VistaInvitado (solo %).
+    user && encuesta && (!encuesta.abierta || encuesta.results_visibility === 'live' || completada)
       ? await resultadosEncuesta(supabase, encuesta.id)
       : [];
+
+  // Invitado (0084): solo porcentajes, nunca recuentos. La RLS le oculta la
+  // encuesta salvo audiencia pública, así que va por su propio RPC.
+  const invitado: EncuestaInvitado | null = user
+    ? null
+    : ((await supabase.rpc('encuesta_mes_invitado', { p_mes: `${mes}-01` })).data as EncuestaInvitado | null);
+  const tituloEncuesta = encuesta?.title ?? invitado?.title;
+  const descripcionEncuesta = encuesta?.description ?? invitado?.description;
 
   const mesesConEncuesta = new Set((delAnyo ?? []).map((s) => s.featured_month?.slice(0, 7)));
   const esActual = mes === mesActual;
@@ -152,11 +161,11 @@ export default async function MesPage({
             <h1 className="mt-1 text-[clamp(24px,4.4vw,38px)] font-extrabold leading-[1.12] text-titular">
               {MESES[numMes - 1].charAt(0).toUpperCase() + MESES[numMes - 1].slice(1)} {anyo}
             </h1>
-            {encuesta?.title && (
-              <p className="mx-auto mt-2 max-w-[560px] text-[15px] font-bold text-cuerpo">{encuesta.title}</p>
+            {tituloEncuesta && (
+              <p className="mx-auto mt-2 max-w-[560px] text-[15px] font-bold text-cuerpo">{tituloEncuesta}</p>
             )}
-            {encuesta?.description && (
-              <p className="mx-auto mt-1.5 max-w-[560px] text-[14.5px] text-cuerpo">{encuesta.description}</p>
+            {descripcionEncuesta && (
+              <p className="mx-auto mt-1.5 max-w-[560px] text-[14.5px] text-cuerpo">{descripcionEncuesta}</p>
             )}
           </header>
 
@@ -205,34 +214,11 @@ export default async function MesPage({
         <div className={cn('mx-auto max-w-[640px]', respondiendo ? 'mt-3' : 'mt-8')}>
           {playerNode}
 
-          {/* Caso 2: hay encuesta pero soy anónimo → el funnel */}
-          {encuesta && encuesta.abierta && !user && (
-            <div className="rounded-tarjeta border border-teal/40 bg-teal/[.06] p-7 text-center">
-              <p className="text-[15px] font-bold text-titular">
-                {encuesta.preguntas.length} pregunta{encuesta.preguntas.length === 1 ? '' : 's'} · 2 minutos
-              </p>
-              <p className="mx-auto mt-2 max-w-[46ch] text-[14px] text-cuerpo">
-                Cada pregunta nace de una propuesta ciudadana debatida y votada. Crea una cuenta
-                gratuita con tu email y tu opinión queda contada — se publica junto a la de los
-                socios.
-              </p>
-              <Link
-                href={`/registro?next=${encodeURIComponent('/mes')}`}
-                className="mt-4 inline-block rounded-boton bg-accion px-6 py-3 text-[14.5px] font-bold text-white no-underline shadow-boton"
-              >
-                Crear cuenta y responder
-              </Link>
-              <p className="mt-3 text-[12.5px] text-gris">
-                ¿Ya tienes cuenta?{' '}
-                <Link href={`/entrar?next=${encodeURIComponent('/mes')}`} className="font-semibold text-titular underline">
-                  Entra
-                </Link>
-              </p>
-            </div>
-          )}
+          {/* Caso 2: invitado → resultados en % (sin recuentos) + CTA */}
+          {invitado && <VistaInvitado encuesta={invitado} />}
 
           {/* Caso 3: sin encuesta este mes */}
-          {!encuesta && (
+          {!encuesta && !invitado && (
             <p className="rounded-tarjeta border border-linea bg-panel p-8 text-center text-[14.5px] text-gris">
               {esActual
                 ? 'La encuesta de este mes todavía no está publicada. El tablero de propuestas está siempre abierto.'
@@ -387,6 +373,86 @@ function ResultadoPregunta({
         })}
         {opciones.length === 0 && <p className="text-[13px] text-gris">Sin respuestas registradas.</p>}
       </div>
+    </div>
+  );
+}
+
+interface EncuestaInvitado {
+  id: string;
+  title: string;
+  description: string | null;
+  opens_at: string;
+  closes_at: string;
+  preguntas: { id: string; text: string; options: string[] | null; resultados: { opcion: string; pct: number }[] }[];
+}
+
+/**
+ * Vista del invitado (Sergio, 01/12/2026): ve las preguntas y por dónde van,
+ * pero SOLO en porcentaje — cuánta gente votó no sale del servidor (0084).
+ * El CTA "Participa" lleva al registro y vuelve a /mes.
+ */
+function VistaInvitado({ encuesta }: { encuesta: EncuestaInvitado }) {
+  const abierta = Date.now() <= new Date(encuesta.closes_at).getTime();
+  const cta = (
+    <div className="rounded-tarjeta border border-teal/40 bg-teal/[.06] p-6 text-center">
+      <p className="mx-auto max-w-[46ch] text-[14px] text-cuerpo">
+        {abierta
+          ? 'Cada pregunta nace de una propuesta ciudadana. Crea una cuenta gratuita y tu opinión cuenta — 2 minutos.'
+          : 'Esta encuesta está cerrada. Crea una cuenta gratuita para participar en la próxima.'}
+      </p>
+      <Link
+        href={`/registro?next=${encodeURIComponent('/mes')}`}
+        className="mt-4 inline-block rounded-boton bg-accion px-6 py-3 text-[14.5px] font-bold text-white no-underline shadow-boton"
+      >
+        Participa
+      </Link>
+      <p className="mt-3 text-[12.5px] text-gris">
+        ¿Ya tienes cuenta?{' '}
+        <Link href={`/entrar?next=${encodeURIComponent('/mes')}`} className="font-semibold text-titular underline">
+          Entra
+        </Link>
+      </p>
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      {cta}
+      <section>
+        <h2 className="text-[20px] font-extrabold text-titular">{abierta ? 'Así van los resultados' : 'Resultados'}</h2>
+        <div className="mt-4 space-y-5">
+          {encuesta.preguntas.map((p) => {
+            const porOpcion = new Map(p.resultados.map((r) => [r.opcion, r.pct]));
+            const opciones = [
+              ...(p.options ?? []),
+              ...p.resultados.map((r) => r.opcion).filter((v) => !(p.options ?? []).includes(v)),
+            ];
+            return (
+              <div key={p.id} className="rounded-tarjeta border border-linea bg-panel p-5">
+                <h3 className="text-[15px] font-extrabold text-titular">{p.text}</h3>
+                <div className="mt-3 space-y-3">
+                  {opciones.map((opcion) => {
+                    const pct = porOpcion.get(opcion) ?? 0;
+                    return (
+                      <div key={opcion}>
+                        <div className="flex items-start justify-between gap-2 text-[13.5px]">
+                          <span className="min-w-0 font-semibold text-cuerpo">{opcion}</span>
+                          <span className="shrink-0 text-[16px] font-extrabold tabular-nums text-titular">{pct}%</span>
+                        </div>
+                        <div className="mt-1 h-3.5 overflow-hidden rounded-full bg-fondo ring-1 ring-inset ring-linea/60">
+                          {pct > 0 && <div className="h-full rounded-full bg-hero" style={{ width: `${pct}%` }} />}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {opciones.length === 0 && <p className="text-[13px] text-gris">Aún no hay respuestas.</p>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      {encuesta.preguntas.length > 2 && cta}
     </div>
   );
 }

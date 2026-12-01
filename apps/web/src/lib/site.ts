@@ -104,6 +104,9 @@ export const navFooter = [
   // permanente (next.config.mjs) para no romper enlaces ya publicados.
   { label: 'Únete', href: '/unete' },
   { label: 'Observatorio', href: '/observatorio' },
+  // El comparador 29N baja del hero al footer (Sergio, 01/12/2026): su sitio
+  // en el hero lo ocupa la encuesta del mes.
+  { label: 'Comparador 29N', href: '/comparador-29n' },
   // "Qué cambió" baja del nav al footer (Sergio, 02/08/2026): el bucle de
   // retorno promete consecuencias, y sin representación en el Congreso todavía
   // no hay ninguna que enseñar. Prometerlo desde la nav principal invita a
