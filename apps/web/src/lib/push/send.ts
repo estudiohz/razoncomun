@@ -38,8 +38,8 @@ export interface PayloadPush {
  * dispositivo caducado no debe tumbar el resto ni la acción que lo llama) —
  * las suscripciones que el navegador ya dio de baja (404/410) se borran.
  */
-export async function enviarPush(admin: SupabaseClient, userIds: string[], payload: PayloadPush): Promise<void> {
-  if (userIds.length === 0 || !asegurarVapid()) return;
+export async function enviarPush(admin: SupabaseClient, userIds: string[], payload: PayloadPush): Promise<number> {
+  if (userIds.length === 0 || !asegurarVapid()) return 0;
 
   const { data: prefs, error: errorPrefs } = await admin
     .from('notification_preferences')
@@ -51,16 +51,17 @@ export async function enviarPush(admin: SupabaseClient, userIds: string[], paylo
     (prefs ?? []).filter((p) => p.push_enabled === false).map((p) => p.user_id as string),
   );
   const habilitados = userIds.filter((id) => !desactivados.has(id));
-  if (habilitados.length === 0) return;
+  if (habilitados.length === 0) return 0;
 
   const { data: subs, error: errorSubs } = await admin
     .from('push_subscriptions')
     .select('id, endpoint, p256dh, auth')
     .in('user_id', habilitados);
   if (errorSubs) throw errorSubs;
-  if (!subs || subs.length === 0) return;
+  if (!subs || subs.length === 0) return 0;
 
   const cuerpo = JSON.stringify(payload);
+  let entregados = 0;
 
   await Promise.all(
     subs.map(async (sub) => {
@@ -72,6 +73,7 @@ export async function enviarPush(admin: SupabaseClient, userIds: string[], paylo
           },
           cuerpo,
         );
+        entregados++;
       } catch (e) {
         const codigo = (e as { statusCode?: number }).statusCode;
         if (codigo === 404 || codigo === 410) {
@@ -82,4 +84,10 @@ export async function enviarPush(admin: SupabaseClient, userIds: string[], paylo
       }
     }),
   );
+  return entregados;
+}
+
+/** true si el servidor tiene las claves VAPID (sin ellas no sale ningún push). */
+export function pushConfigurado(): boolean {
+  return asegurarVapid();
 }
